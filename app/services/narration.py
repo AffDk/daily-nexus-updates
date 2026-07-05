@@ -83,6 +83,17 @@ def _closing_line(stories: list[StoryItem]) -> str:
     return f"{joke} If you want the next roundup, subscribe to Daily Nexus Update."
 
 
+def _shorts_closing_line(story: StoryItem) -> str:
+    topic = story.topic.lower()
+    if topic == "finance":
+        return "Want more market insights? Subscribe for daily Shorts."
+    if topic == "crypto":
+        return "Crypto moves fast. Subscribe to stay ahead."
+    if topic == "geopolitics":
+        return "The world is shifting. Subscribe to follow the changes."
+    return "Stay curious. Subscribe for more daily Shorts."
+
+
 def build_voiceover_script(stories: list[StoryItem], title: str, closing_line: str) -> str:
     from datetime import datetime
 
@@ -90,7 +101,7 @@ def build_voiceover_script(stories: list[StoryItem], title: str, closing_line: s
     lines = [
         f"Welcome to {title}.",
         f"Today is {today_label}.",
-        "Today’s briefing moves through the stories that matter most, with space between the beats so each update lands clearly.",
+        "Today's briefing moves through the stories that matter most, with space between the beats so each update lands clearly.",
     ]
 
     for story in stories:
@@ -115,8 +126,16 @@ def build_voiceover_script(stories: list[StoryItem], title: str, closing_line: s
     return "\n\n".join(lines)
 
 
+def build_shorts_voiceover_script(shorts_title: str, story: StoryItem, closing_line: str) -> str:
+    return f"{shorts_title}. {story.summary} Here is what you need to know. {closing_line}"
+
+
 def build_closing_line(stories: list[StoryItem]) -> str:
     return _closing_line(stories)
+
+
+def build_shorts_closing_line(story: StoryItem) -> str:
+    return _shorts_closing_line(story)
 
 
 def build_topic_transition_line(previous_topic: str | None, next_topic: str) -> str:
@@ -204,3 +223,40 @@ Related coverage notes: {"; ".join(story.related_coverage_notes) or 'none'}
     if len(script.split()) < target_words:
         script = f"{script}\n\n{_fallback_story_script(story, target_seconds)}"
     return _ensure_complete_story_ending(script, story)
+
+
+def build_shorts_script(settings: Settings, story: StoryItem, target_seconds: int) -> str:
+    if not settings.gemini_api_key:
+        return _fallback_story_script(story, target_seconds)
+
+    client = genai.Client(api_key=settings.gemini_api_key)
+    target_words = max(20, int(target_seconds * 2.5))
+    prompt = f"""
+Write a voiceover script for a 30-second YouTube Short.
+Return plain text only.
+
+Constraints:
+- Length: exactly about {target_words} words — do NOT write more than {int(target_words * 1.1)} words.
+- Start with a HOOK — the first sentence must grab attention immediately.
+- Tone: energetic, exciting, conversational, like you're telling a friend something mind-blowing.
+- Use simple, punchy sentences. Short and snappy.
+- Build curiosity throughout. Save the most surprising detail for the middle.
+- End with a strong closing line that makes viewers want to learn more or subscribe.
+- Do NOT use greetings like "Hey guys" or "Welcome back".
+- Do NOT use hashtags or mentions.
+- Use the facts provided. Make it feel urgent and timely.
+
+Story title: {story.title}
+Topic: {story.topic}
+Summary: {story.summary}
+""".strip()
+
+    response = client.models.generate_content(
+        model=settings.gemini_model,
+        contents=prompt,
+        config={"temperature": 0.5},
+    )
+    script = (response.text or "").strip()
+    if not script:
+        return _fallback_story_script(story, target_seconds)
+    return script

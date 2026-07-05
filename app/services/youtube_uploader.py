@@ -42,9 +42,15 @@ def upload_video(settings: Settings, video_path: Path, title: str, description: 
 
     credentials = _get_credentials(settings)
     service = build("youtube", "v3", credentials=credentials)
+
+    is_shorts = settings.video_type == "shorts"
+    shorts_title = title
+    if is_shorts and not title.endswith("#Shorts"):
+        shorts_title = title
+
     request_body = {
         "snippet": {
-            "title": title,
+            "title": shorts_title,
             "description": description,
             "categoryId": "25",
         },

@@ -76,6 +76,89 @@ JSON shape:
     return stories
 
 
+def fetch_topic_of_the_day(settings: Settings, request: StoryRequest, memory_context: str, topic: str | None = None) -> StoryItem:
+    client = genai.Client(api_key=settings.gemini_api_key)
+    topic_instruction = f"Focus specifically on: {topic}." if topic else ""
+    prompt = f"""
+You are a trending-content curator for YouTube Shorts.
+Your job is to find the single most compelling, interesting topic of the day
+from the following areas: {", ".join(request.topics)}.
+{topic_instruction}
+
+Return strict JSON only.
+
+Requirements:
+- Pick ONE topic that would make the most engaging YouTube Short.
+- It must be timely, surprising, and have high "wow factor" — something people would want to share.
+- Prefer stories with a clear visual element (charts, maps, product shots, data visualizations).
+- Include 2-3 reference URLs for images and source material.
+- The summary should explain WHY this is interesting and surprising, in a hook-driven way.
+- Think: what would make someone stop scrolling and watch a 30-second Short?
+
+{memory_context}
+
+JSON shape:
+{{
+  "story": {{
+    "title": "A clear, factual headline about the topic",
+    "summary": "A compelling summary that explains why this is interesting right now (2-3 sentences, hook-driven)",
+    "topic": "tech or geopolitics or finance or crypto",
+    "source_name": "name of the primary source",
+    "source_url": "https://...",
+    "reference_urls": ["https://...", "https://..."]
+  }}
+}}
+""".strip()
+
+    response = client.models.generate_content(
+        model=settings.gemini_model,
+        contents=prompt,
+        config={"temperature": 0.4, "response_mime_type": "application/json"},
+    )
+    payload = _parse_json_payload(response.text or "{}")
+    raw = payload.get("story", {})
+    return StoryItem(
+        title=raw.get("title", "Topic of the Day"),
+        summary=raw.get("summary", ""),
+        topic=raw.get("topic", "tech"),
+        source_name=raw.get("source_name", ""),
+        source_url=raw.get("source_url"),
+        reference_urls=raw.get("reference_urls", []),
+    )
+
+
+def generate_shorts_title(settings: Settings, story: StoryItem) -> str:
+    client = genai.Client(api_key=settings.gemini_api_key)
+    prompt = f"""
+You are a YouTube Shorts title expert.
+Write ONE punchy, clickable YouTube Shorts title for the following story.
+Return plain text only (no markdown, no quotes).
+
+Requirements:
+- Max 60 characters.
+- Must make people want to click and watch.
+- Use curiosity gaps, bold claims, or surprising facts.
+- DO NOT use ALL CAPS.
+- DO NOT use emoji.
+- Sound natural and exciting, not spammy.
+- Include the key hook — what makes this story surprising or important.
+
+Topic: {story.topic}
+Story summary: {story.summary}
+""".strip()
+
+    response = client.models.generate_content(
+        model=settings.gemini_model,
+        contents=prompt,
+        config={"temperature": 0.5},
+    )
+
+    candidate = (response.text or "").strip().strip('"')
+    if not candidate or len(candidate) > 60:
+        return (candidate[:57] + "...") if candidate else story.title[:57] + "..."
+    return candidate
+
+
 def shorten_headline_for_video(
     settings: Settings,
     headline: str,

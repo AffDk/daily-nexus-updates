@@ -16,9 +16,11 @@ class JobState(str, Enum):
 
 class StoryRequest(BaseModel):
     topics: list[str] = Field(default_factory=lambda: ["tech", "finance", "crypto", "geopolitics"])
-    max_stories: int = 5
+    max_stories: int = 1
     publish_to_youtube: bool = False
     title_suffix: str = "Daily News Brief"
+    video_type: str = "shorts"
+    topic_of_the_day: bool = True
 
 
 class StoryItem(BaseModel):

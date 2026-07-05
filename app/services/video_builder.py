@@ -13,7 +13,6 @@ from app.models import StoryItem
 
 
 def _fit_image(img: Image.Image, target_w: int, target_h: int) -> Image.Image:
-    """Scale-to-cover then center-crop to exact target dimensions."""
     img_w, img_h = img.size
     scale = max(target_w / img_w, target_h / img_h)
     new_w = max(int(img_w * scale), target_w)
@@ -46,7 +45,6 @@ def _load_font(font_path: str | None, size: int) -> ImageFont.FreeTypeFont | Ima
         if path.exists():
             candidates.append(path)
 
-    # Common fonts available on Windows/Linux installations.
     candidates.extend(
         [
             Path("C:/Windows/Fonts/segoeuib.ttf"),
@@ -108,23 +106,23 @@ def _draw_story_headline_box(
     height: int,
     font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
 ) -> tuple[int, int, int, int]:
-    wrapped = textwrap.wrap((title or "").strip(), width=44)[:3]
+    wrapped = textwrap.wrap((title or "").strip(), width=30)[:4]
     if not wrapped:
         wrapped = ["Daily Nexus Update"]
 
-    line_height = 66 if getattr(font, "size", 0) >= 40 else 22
-    text_block_h = len(wrapped) * line_height + (len(wrapped) - 1) * 8
-    box_pad_y = 24
+    line_height = 60 if getattr(font, "size", 0) >= 40 else 22
+    text_block_h = len(wrapped) * line_height + (len(wrapped) - 1) * 6
+    box_pad_y = 20
     box_h = text_block_h + box_pad_y * 2
 
-    margin_x = 90
-    margin_bottom = 42
+    margin_x = 40
+    margin_bottom = 60
     y0 = height - box_h - margin_bottom
     y1 = height - margin_bottom
     x0 = margin_x
     x1 = width - margin_x
 
-    draw.rounded_rectangle((x0, y0, x1, y1), radius=22, fill=(0, 0, 0, 170))
+    draw.rounded_rectangle((x0, y0, x1, y1), radius=16, fill=(0, 0, 0, 180))
 
     current_y = y0 + box_pad_y
     for line in wrapped:
@@ -132,7 +130,7 @@ def _draw_story_headline_box(
         text_w = bbox[2] - bbox[0]
         tx = (width - text_w) // 2
         draw.text((tx, current_y), line, font=font, fill=(238, 244, 252))
-        current_y += line_height + 8
+        current_y += line_height + 6
 
     return (x0, y0, x1, y1)
 
@@ -142,7 +140,7 @@ def _create_title_card(settings: Settings, title: str, subtitle: str, output_pat
     draw = ImageDraw.Draw(image)
     _draw_vertical_gradient(draw, settings.video_width, settings.video_height, (10, 23, 48), (4, 9, 20))
 
-    panel_margin = 72
+    panel_margin = 48
     draw.rounded_rectangle(
         (
             panel_margin,
@@ -150,16 +148,20 @@ def _create_title_card(settings: Settings, title: str, subtitle: str, output_pat
             settings.video_width - panel_margin,
             settings.video_height - panel_margin,
         ),
-        radius=44,
+        radius=32,
         fill=(8, 18, 36, 255),
     )
 
-    header_font = _load_font(settings.font_path or None, 96)
-    body_font = _load_font(settings.font_path or None, 46)
-    title_lines = "\n".join(textwrap.wrap(title, width=24))
-    subtitle_lines = "\n".join(textwrap.wrap(subtitle, width=36))
-    draw.multiline_text((130, 180), title_lines, font=header_font, fill=(246, 248, 252), spacing=14)
-    draw.multiline_text((130, 430), subtitle_lines, font=body_font, fill=(185, 205, 236), spacing=12)
+    header_font = _load_font(settings.font_path or None, 72)
+    body_font = _load_font(settings.font_path or None, 36)
+    title_lines = "\n".join(textwrap.wrap(title, width=16))
+    subtitle_lines = "\n".join(textwrap.wrap(subtitle, width=24))
+    draw.multiline_text((80, 300), title_lines, font=header_font, fill=(246, 248, 252), spacing=10)
+    title_bbox = draw.multiline_textbbox((80, 300), title_lines, font=header_font, spacing=10)
+    subtitle_y = title_bbox[3] + 30
+    draw.multiline_text((80, subtitle_y), subtitle_lines, font=body_font, fill=(185, 205, 236), spacing=8)
+
+
     image.save(output_path)
     return output_path
 
@@ -167,13 +169,19 @@ def _create_title_card(settings: Settings, title: str, subtitle: str, output_pat
 def _prepare_story_card(settings: Settings, story: StoryItem, screenshot_path: Path, output_dir: Path) -> Path:
     card_path = output_dir / f"{screenshot_path.stem}_card.png"
     raw = Image.open(screenshot_path).convert("RGB")
-    # Smart center-crop so the screenshot fills the frame without distortion.
     card = _fit_image(raw, settings.video_width, settings.video_height)
 
     overlay = Image.new("RGBA", card.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
 
-    headline_font = _load_font(settings.font_path or None, 52)
+    # Dark gradient overlay at bottom for readability
+    gradient_height = int(settings.video_height * 0.35)
+    for y in range(settings.video_height - gradient_height, settings.video_height):
+        t = (y - (settings.video_height - gradient_height)) / gradient_height
+        alpha = int(t * 180)
+        draw.line((0, y, settings.video_width, y), fill=(0, 0, 0, alpha))
+
+    headline_font = _load_font(settings.font_path or None, 42)
     _, headline_y0, _, _ = _draw_story_headline_box(
         draw=draw,
         title=story.display_title or story.title,
@@ -184,21 +192,21 @@ def _prepare_story_card(settings: Settings, story: StoryItem, screenshot_path: P
 
     source_name = _source_label_for_story(story)
     if source_name:
-        source_font = _load_font(settings.font_path or None, 38)
+        source_font = _load_font(settings.font_path or None, 28)
         label_text = f"Source: {source_name}"
         bbox = draw.textbbox((0, 0), label_text, font=source_font)
         text_w = bbox[2] - bbox[0]
         text_h = bbox[3] - bbox[1]
-        pad_x, pad_y = 18, 10
-        margin_right = 32
-        margin_gap = 16
+        pad_x, pad_y = 14, 8
+        margin_right = 24
+        margin_gap = 12
 
         pill_x0 = settings.video_width - text_w - pad_x * 2 - margin_right
-        pill_y0 = max(20, headline_y0 - text_h - pad_y * 2 - margin_gap)
+        pill_y0 = max(12, headline_y0 - text_h - pad_y * 2 - margin_gap)
         pill_x1 = pill_x0 + text_w + pad_x * 2
         pill_y1 = pill_y0 + text_h + pad_y * 2
 
-        draw.rounded_rectangle((pill_x0, pill_y0, pill_x1, pill_y1), radius=12, fill=(0, 0, 0, 180))
+        draw.rounded_rectangle((pill_x0, pill_y0, pill_x1, pill_y1), radius=10, fill=(0, 0, 0, 180))
         draw.text((pill_x0 + pad_x, pill_y0 + pad_y), label_text, font=source_font, fill=(120, 190, 255))
 
     composite = Image.alpha_composite(card.convert("RGBA"), overlay)
@@ -208,10 +216,9 @@ def _prepare_story_card(settings: Settings, story: StoryItem, screenshot_path: P
 
 
 def _create_topic_card(settings: Settings, topic: str, output_path: Path) -> Path:
-    """Short separator card shown when the video topic changes."""
     image = Image.new("RGB", (settings.video_width, settings.video_height), color=(5, 10, 20))
     draw = ImageDraw.Draw(image)
-    header_font = _load_font(settings.font_path or None, 80)
+    header_font = _load_font(settings.font_path or None, 64)
     accent_colors = {
         "tech": (100, 180, 255),
         "finance": (100, 230, 150),
@@ -225,9 +232,8 @@ def _create_topic_card(settings: Settings, topic: str, output_path: Path) -> Pat
     text_h = bbox[3] - bbox[1]
     x = (settings.video_width - text_w) // 2
     y = (settings.video_height - text_h) // 2
-    # Subtle underline bar
-    bar_y = y + text_h + 20
-    draw.rectangle((x, bar_y, x + text_w, bar_y + 6), fill=color)
+    bar_y = y + text_h + 16
+    draw.rectangle((x, bar_y, x + text_w, bar_y + 5), fill=color)
     draw.text((x, y), label, font=header_font, fill=color)
     image.save(output_path)
     return output_path
@@ -238,7 +244,7 @@ def _create_outro_card(settings: Settings, title: str, closing_line: str, output
     draw = ImageDraw.Draw(image)
     _draw_vertical_gradient(draw, settings.video_width, settings.video_height, (12, 24, 44), (3, 8, 18))
 
-    panel_margin = 72
+    panel_margin = 48
     draw.rounded_rectangle(
         (
             panel_margin,
@@ -246,16 +252,23 @@ def _create_outro_card(settings: Settings, title: str, closing_line: str, output
             settings.video_width - panel_margin,
             settings.video_height - panel_margin,
         ),
-        radius=44,
+        radius=32,
         fill=(10, 20, 38, 255),
     )
 
-    header_font = _load_font(settings.font_path or None, 82)
-    body_font = _load_font(settings.font_path or None, 42)
-    title_lines = "\n".join(textwrap.wrap(title, width=28))
-    closing_lines = "\n".join(textwrap.wrap(closing_line, width=42))
-    draw.multiline_text((130, 185), title_lines, font=header_font, fill=(246, 248, 252), spacing=14)
-    draw.multiline_text((130, 400), closing_lines, font=body_font, fill=(198, 214, 238), spacing=12)
+    header_font = _load_font(settings.font_path or None, 60)
+    body_font = _load_font(settings.font_path or None, 34)
+    title_lines = "\n".join(textwrap.wrap(title, width=18))
+    closing_lines = "\n".join(textwrap.wrap(closing_line, width=28))
+    draw.multiline_text((80, 250), title_lines, font=header_font, fill=(246, 248, 252), spacing=10)
+    draw.multiline_text((80, 480), closing_lines, font=body_font, fill=(198, 214, 238), spacing=8)
+
+    sub_font = _load_font(settings.font_path or None, 38)
+    sub_text = "Subscribe for daily Shorts"
+    bbox = draw.textbbox((0, 0), sub_text, font=sub_font)
+    sw = bbox[2] - bbox[0]
+    draw.text(((settings.video_width - sw) // 2, 750), sub_text, font=sub_font, fill=(255, 200, 50))
+
     image.save(output_path)
     return output_path
 
@@ -317,14 +330,15 @@ def build_video(
     transition_audio_by_topic: dict[str, str] | None = None,
 ) -> Path:
     output_dir.mkdir(parents=True, exist_ok=True)
+    subtitle = "Tech, finance, crypto, and geopolitics in one daily cut."
     intro_path = _create_title_card(
         settings,
         title=title,
-        subtitle="Tech, finance, crypto, and geopolitics in one daily cut.",
+        subtitle=subtitle,
         output_path=output_dir / "intro.png",
     )
 
-    intro_clip = ImageClip(str(intro_path)).with_duration(settings.intro_seconds).with_effects([vfx.FadeIn(0.8), vfx.FadeOut(0.8)])
+    intro_clip = ImageClip(str(intro_path)).with_duration(settings.intro_seconds).with_effects([vfx.FadeIn(0.6), vfx.FadeOut(0.6)])
     if intro_audio_path and Path(intro_audio_path).exists():
         intro_audio_probe = AudioFileClip(str(intro_audio_path))
         raw_intro_dur = max(1.0, float(intro_audio_probe.duration or 0.0))
@@ -345,23 +359,23 @@ def build_video(
         if not story.screenshot_paths:
             continue
 
-        # Insert a topic separator card when the topic changes (longer fade for drama).
         if story.topic != current_topic:
             separator_path = output_dir / f"topic_{story.topic}.png"
             _create_topic_card(settings, story.topic, separator_path)
-            separator_duration = 2.0
-            transition_audio = Path(transition_audio_by_topic.get(story.topic, ""))
-            if transition_audio.exists():
+            separator_duration = 1.5
+            transition_audio_raw = transition_audio_by_topic.get(story.topic, "")
+            transition_audio = Path(transition_audio_raw) if transition_audio_raw else None
+            if transition_audio and transition_audio.exists():
                 transition_probe = AudioFileClip(str(transition_audio))
                 transition_duration = max(1.0, float(transition_probe.duration or 0.0))
                 transition_probe.close()
                 separator_duration = max(separator_duration, transition_duration)
 
             separator_clip = ImageClip(str(separator_path)).with_duration(separator_duration).with_effects(
-                [vfx.FadeIn(1.0), vfx.FadeOut(1.0)]
+                [vfx.FadeIn(0.8), vfx.FadeOut(0.8)]
             )
 
-            if transition_audio.exists():
+            if transition_audio and transition_audio.exists():
                 separator_clip = _attach_audio(separator_clip, transition_audio, settings.audio_crossfade_seconds)
                 has_any_audio = True
             clips.append(separator_clip)
@@ -377,7 +391,7 @@ def build_video(
             clip = (
                 ImageClip(str(story_card))
                 .with_duration(audio_duration)
-                .with_effects([vfx.FadeIn(0.5), vfx.FadeOut(0.5)])
+                .with_effects([vfx.FadeIn(0.4), vfx.FadeOut(0.4)])
             )
             clips.append(
                 _attach_audio(
@@ -392,13 +406,13 @@ def build_video(
             clip = (
                 ImageClip(str(story_card))
                 .with_duration(silent_duration)
-                .with_effects([vfx.FadeIn(0.5), vfx.FadeOut(0.5)])
+                .with_effects([vfx.FadeIn(0.4), vfx.FadeOut(0.4)])
             )
             clips.append(clip)
 
     outro_path = _create_outro_card(
         settings,
-        title="Subscribe for tomorrow's update.",
+        title="Subscribe for daily updates.",
         closing_line=closing_line,
         output_path=output_dir / "outro.png",
     )
@@ -410,7 +424,7 @@ def build_video(
         outro_clip = (
             ImageClip(str(outro_path))
             .with_duration(outro_audio_duration)
-            .with_effects([vfx.FadeIn(0.4), vfx.FadeOut(0.8)])
+            .with_effects([vfx.FadeIn(0.3), vfx.FadeOut(0.6)])
         )
         clips.append(
             _attach_audio(
@@ -424,7 +438,7 @@ def build_video(
         outro_clip = (
             ImageClip(str(outro_path))
             .with_duration(max(1, settings.outro_seconds))
-            .with_effects([vfx.FadeIn(0.4), vfx.FadeOut(0.8)])
+            .with_effects([vfx.FadeIn(0.3), vfx.FadeOut(0.6)])
         )
         clips.append(outro_clip)
 
@@ -432,7 +446,7 @@ def build_video(
         raise ValueError("No visual assets available to build video")
 
     video = concatenate_videoclips(clips, padding=0)
-    target = output_dir / "daily_nexus_update.mp4"
+    target = output_dir / "daily_nexus_shorts.mp4"
     video.write_videofile(
         str(target),
         fps=24,

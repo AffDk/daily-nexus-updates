@@ -19,6 +19,8 @@ def main() -> None:
     parser.add_argument("--upload-video", type=Path, default=None)
     parser.add_argument("--youtube-title", type=str, default=None)
     parser.add_argument("--youtube-description", type=str, default="")
+    parser.add_argument("--video-type", type=str, default="shorts", choices=["shorts", "standard"])
+    parser.add_argument("--topic-of-the-day", action="store_true", default=True)
     args = parser.parse_args()
 
     settings = get_settings()
@@ -28,7 +30,7 @@ def main() -> None:
         if not video_path.exists() or not video_path.is_file():
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
-        title = args.youtube_title or f"Daily Nexus Update Test Upload | {video_path.stem}"
+        title = args.youtube_title or f"Daily Nexus Update #Shorts | {video_path.stem}"
         description = args.youtube_description or "Manual test upload from local render output."
         video_id = upload_video(settings, video_path, title, description)
         print(
@@ -47,6 +49,8 @@ def main() -> None:
         topics=args.topics,
         max_stories=args.max_stories or settings.max_stories,
         publish_to_youtube=args.publish_to_youtube,
+        video_type=args.video_type,
+        topic_of_the_day=args.topic_of_the_day,
     )
     result = run_pipeline(request=request, output_dir=args.output or settings.output_dir)
     print(json.dumps(result.model_dump(), indent=2, default=str))

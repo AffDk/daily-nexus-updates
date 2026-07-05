@@ -137,27 +137,26 @@ def _click_common_consent_buttons(page) -> None:
 
 def _build_fallback_card(target: Path, url: str, label: str, reason: str) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
-    image = Image.new("RGB", (1440, 900), color=(15, 20, 34))
+    image = Image.new("RGB", (1080, 1920), color=(15, 20, 34))
     draw = ImageDraw.Draw(image)
     font_title = ImageFont.load_default()
     font_body = ImageFont.load_default()
-    draw.rectangle((60, 60, 1380, 840), fill=(24, 34, 56))
-    draw.text((100, 120), "Reference Snapshot Unavailable", font=font_title, fill=(245, 245, 245))
-    draw.text((100, 180), f"Reason: {reason}", font=font_body, fill=(220, 225, 235))
-    draw.text((100, 240), f"Source: {url}", font=font_body, fill=(175, 200, 240))
-    draw.text((100, 300), f"Label: {label}", font=font_body, fill=(195, 210, 230))
-    draw.text((100, 380), "The website returned an interstitial, consent gate, or anti-bot page.", font=font_body, fill=(210, 215, 225))
-    draw.text((100, 420), "The pipeline kept this story using a safe fallback card.", font=font_body, fill=(210, 215, 225))
+    draw.rectangle((40, 40, 1040, 1880), fill=(24, 34, 56))
+    draw.text((70, 100), "Reference Snapshot Unavailable", font=font_title, fill=(245, 245, 245))
+    draw.text((70, 200), f"Reason: {reason}", font=font_body, fill=(220, 225, 235))
+    draw.text((70, 280), f"Source: {url}", font=font_body, fill=(175, 200, 240))
+    draw.text((70, 360), f"Label: {label}", font=font_body, fill=(195, 210, 230))
+    draw.text((70, 460), "The website returned an interstitial, consent gate, or anti-bot page.", font=font_body, fill=(210, 215, 225))
+    draw.text((70, 520), "The pipeline kept this story using a safe fallback card.", font=font_body, fill=(210, 215, 225))
     image.save(target)
     return target
 
 
 def _build_topic_visual_fallback(target: Path, topic: str, _label: str, reason: str) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
-    image = Image.new("RGB", (1440, 900), color=(14, 22, 36))
+    image = Image.new("RGB", (1080, 1920), color=(14, 22, 36))
     draw = ImageDraw.Draw(image)
 
-    # Simple gradients per topic so fallback remains informative and non-human.
     palette = {
         "crypto": ((22, 36, 64), (12, 18, 32), (255, 190, 60)),
         "finance": ((18, 44, 40), (10, 24, 24), (98, 226, 156)),
@@ -165,43 +164,42 @@ def _build_topic_visual_fallback(target: Path, topic: str, _label: str, reason: 
         "tech": ((16, 34, 52), (10, 18, 30), (120, 190, 255)),
     }
     top_color, bottom_color, accent = palette.get(topic, ((24, 30, 42), (12, 16, 24), (180, 200, 235)))
-    for y in range(900):
-        t = y / 899
+    for y in range(1920):
+        t = y / 1919
         r = int(top_color[0] * (1 - t) + bottom_color[0] * t)
         g = int(top_color[1] * (1 - t) + bottom_color[1] * t)
         b = int(top_color[2] * (1 - t) + bottom_color[2] * t)
-        draw.line((0, y, 1440, y), fill=(r, g, b))
+        draw.line((0, y, 1080, y), fill=(r, g, b))
 
-    # Topic motif (abstract + no people).
     if topic == "finance":
         for i, h in enumerate([180, 260, 340, 220, 300, 420, 360]):
-            x0 = 220 + i * 130
-            draw.rectangle((x0, 740 - h, x0 + 70, 740), fill=(accent[0], accent[1], accent[2], 220))
-        draw.line((180, 670, 380, 540, 560, 620, 760, 470, 980, 520, 1200, 390), fill=accent, width=8)
+            x0 = 120 + i * 110
+            draw.rectangle((x0, 1600 - h, x0 + 60, 1600), fill=(accent[0], accent[1], accent[2], 220))
+        draw.line((100, 1500, 280, 1350, 460, 1450, 640, 1280, 840, 1350, 1000, 1200), fill=accent, width=8)
     elif topic == "crypto":
-        draw.ellipse((460, 210, 980, 730), outline=accent, width=18)
-        draw.ellipse((530, 280, 910, 660), outline=(accent[0], accent[1], accent[2], 180), width=12)
-        draw.line((720, 300, 720, 640), fill=accent, width=14)
-        draw.line((620, 360, 820, 360), fill=accent, width=14)
-        draw.line((620, 520, 820, 520), fill=accent, width=14)
+        draw.ellipse((340, 500, 740, 1420), outline=accent, width=18)
+        draw.ellipse((400, 580, 680, 1340), outline=(accent[0], accent[1], accent[2], 180), width=12)
+        draw.line((540, 600, 540, 1320), fill=accent, width=14)
+        draw.line((440, 720, 640, 720), fill=accent, width=14)
+        draw.line((440, 940, 640, 940), fill=accent, width=14)
     elif topic == "geopolitics":
-        draw.ellipse((350, 150, 1090, 890), outline=accent, width=14)
-        draw.arc((380, 220, 1060, 820), start=10, end=170, fill=accent, width=8)
-        draw.arc((380, 220, 1060, 820), start=190, end=350, fill=accent, width=8)
-        draw.line((720, 170, 720, 870), fill=accent, width=8)
-        draw.line((400, 520, 1040, 520), fill=accent, width=8)
+        draw.ellipse((240, 350, 840, 1570), outline=accent, width=14)
+        draw.arc((270, 430, 810, 1490), start=10, end=170, fill=accent, width=8)
+        draw.arc((270, 430, 810, 1490), start=190, end=350, fill=accent, width=8)
+        draw.line((540, 370, 540, 1550), fill=accent, width=8)
+        draw.line((280, 960, 800, 960), fill=accent, width=8)
     else:
-        for i in range(8):
-            x = 260 + i * 120
-            draw.rectangle((x, 260, x + 70, 330), outline=accent, width=6)
-            draw.line((x + 35, 330, x + 35, 620), fill=accent, width=5)
+        for i in range(6):
+            x = 180 + i * 130
+            draw.rectangle((x, 500, x + 60, 580), outline=accent, width=6)
+            draw.line((x + 30, 580, x + 30, 900), fill=accent, width=5)
 
     try:
-        topic_font = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 88)
+        topic_font = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 72)
     except Exception:
         topic_font = ImageFont.load_default()
 
-    draw.text((90, 70), topic.upper(), font=topic_font, fill=(242, 246, 252))
+    draw.text((60, 60), topic.upper(), font=topic_font, fill=(242, 246, 252))
     image.save(target)
     return target
 
@@ -299,11 +297,10 @@ def _save_image_from_url(image_url: str, target: Path, timeout: float = 15.0) ->
         if width < 200 or height < 150:
             return False
 
-        # For small Wikimedia thumbnails, tile instead of stretching.
         if _is_wikimedia_image_url(image_url) and (width < 720 or height < 420):
-            fitted = _tile_to_canvas(img, 1440, 900)
+            fitted = _tile_to_canvas(img, 1080, 1920)
         else:
-            fitted = _center_crop(img, 1440, 900)
+            fitted = _center_crop(img, 1080, 1920)
         fitted.save(target)
         return True
     except Exception:
@@ -319,12 +316,12 @@ _TOPIC_FALLBACK_ARTICLES: dict[str, list[str]] = {
 }
 
 
-def _upscale_wiki_thumb_url(url: str, target_px: int = 1440) -> str:
+def _upscale_wiki_thumb_url(url: str, target_px: int = 1080) -> str:
     """Replace the pixel-width segment in a Wikimedia thumbnail URL to get a larger image."""
     return re.sub(r"/(\d+)px-", f"/{target_px}px-", url)
 
 
-def _wiki_pageimage_url(title: str, thumb_px: int = 1440) -> list[str]:
+def _wiki_pageimage_url(title: str, thumb_px: int = 1080) -> list[str]:
     """Fetch a large thumbnail for a known Wikipedia article title via the pageimages API."""
     headers = {
         "User-Agent": (

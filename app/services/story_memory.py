@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections import Counter
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -27,6 +28,16 @@ def _content_hash(story: StoryItem) -> str:
     parts = [story.title, story.summary, story.topic, story.source_name, str(story.source_url or "")]
     normalized = " | ".join(_normalize_text(part) for part in parts if part)
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def _word_overlap_similarity(text_a: str, text_b: str) -> float:
+    words_a = set(_normalize_text(text_a).split())
+    words_b = set(_normalize_text(text_b).split())
+    if not words_a or not words_b:
+        return 0.0
+    intersection = words_a & words_b
+    union = words_a | words_b
+    return len(intersection) / len(union)
 
 
 class StoryMemoryStore:
@@ -130,6 +141,17 @@ class StoryMemoryStore:
             ]
             return story, True
 
+        # Check for near-duplicate stories in the same topic (similar titles)
+        for entry in related_entries:
+            similarity = _word_overlap_similarity(story.title, entry.title)
+            if similarity > 0.55:
+                story.memory_status = "related"
+                story.memory_note = f"Near-duplicate of: {entry.title} ({entry.covered_at})"
+                story.related_coverage_notes = [
+                    f"Near-duplicate of: {entry.title} ({entry.covered_at})",
+                ]
+                return story, False
+
         story.memory_status = "new"
         if related_entries:
             story.related_coverage_notes = [
@@ -190,5 +212,15 @@ class StoryMemoryStore:
             lines.append(
                 f"- [{entry.topic}] {entry.title} | covered {entry.covered_at} | source: {entry.source_name or 'unknown'}"
             )
-        lines.append("Avoid repeats unless the story has a clear update. If it is related, frame it as a follow-up.")
+
+        topic_counts = Counter(entry.topic.lower() for entry in entries)
+        lines.append("")
+        lines.append("Topic distribution in recent coverage:")
+        for topic, count in topic_counts.most_common():
+            lines.append(f"- {topic}: {count} story(s)")
+        lines.append("")
+        lines.append("Instructions:")
+        lines.append("- Do NOT repeat stories already covered unless there is a clear update.")
+        lines.append("- If a story is a follow-up, frame it as a material update and mention the relation.")
+        lines.append("- Vary topics across the full range — avoid clustering coverage in one area.")
         return "\n".join(lines)
